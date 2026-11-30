@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Account — Storefront</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/css/store.css" rel="stylesheet">
+</head>
+<body class="page-wrapper">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="index.html"><i class="bi bi-shop-window me-1"></i>Storefront</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="products.html">Shop</a></li>
+      </ul>
+      <ul class="navbar-nav align-items-lg-center gap-1">
+        <li class="nav-item d-none" id="nav-cart-item">
+          <a class="nav-link position-relative px-2" href="cart.html" title="Cart">
+            <i class="bi bi-cart3 fs-5"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark" id="cart-badge" style="font-size:.6rem">0</span>
+          </a>
+        </li>
+        <li class="nav-item" id="nav-login-item"><a class="nav-link" href="login.html">Log in</a></li>
+        <li class="nav-item" id="nav-register-item"><a class="nav-link" href="register.html">Register</a></li>
+        <li class="nav-item dropdown d-none" id="nav-user-item">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-person-circle me-1"></i><span id="nav-user-name">Account</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item active" href="account.html"><i class="bi bi-person me-2"></i>My Account</a></li>
+            <li><a class="dropdown-item" href="orders.html"><i class="bi bi-bag me-2"></i>My Orders</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item d-none" href="admin.html" id="nav-admin-link"><i class="bi bi-shield-lock me-2"></i>Admin Panel</a></li>
+            <li><a class="dropdown-item text-danger" href="#" id="btn-logout"><i class="bi bi-box-arrow-right me-2"></i>Log out</a></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+<div id="toast-container" class="position-fixed bottom-0 end-0 p-3"></div>
+
+<main class="container py-4 pb-5">
+  <h4 class="fw-bold mb-4"><i class="bi bi-person-circle me-2"></i>My Account</h4>
+  <div class="row g-4">
+    <!-- Sidebar -->
+    <aside class="col-md-3">
+      <div class="list-group list-group-flush border-0 sidebar-nav">
+        <a href="#" class="list-group-item list-group-item-action border-0 active" data-tab="profile">
+          <i class="bi bi-person me-2"></i>Profile
+        </a>
+        <a href="#" class="list-group-item list-group-item-action border-0" data-tab="addresses">
+          <i class="bi bi-geo-alt me-2"></i>Addresses
+        </a>
+        <a href="#" class="list-group-item list-group-item-action border-0" data-tab="wishlist">
+          <i class="bi bi-heart me-2"></i>Wishlist
+        </a>
+        <a href="#" class="list-group-item list-group-item-action border-0" data-tab="security">
+          <i class="bi bi-shield-lock me-2"></i>Security
+        </a>
+      </div>
+    </aside>
+
+    <!-- Content panels -->
+    <div class="col-md-9">
+      <!-- Profile -->
+      <div id="tab-profile" class="tab-panel">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">Profile Information</div>
+          <div class="card-body">
+            <div id="profile-alert"></div>
+            <form id="profile-form">
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="form-label fw-semibold small">First Name</label>
+                  <input type="text" class="form-control" id="profile-first" required>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label fw-semibold small">Last Name</label>
+                  <input type="text" class="form-control" id="profile-last" required>
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold small">Display Name</label>
+                  <input type="text" class="form-control" id="profile-display">
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold small">Avatar URL</label>
+                  <input type="url" class="form-control" id="profile-avatar" placeholder="https://…">
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label fw-semibold small">Gender</label>
+                  <select class="form-select" id="profile-gender">
+                    <option value="">Prefer not to say</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <button type="submit" class="btn btn-primary" id="btn-save-profile">
+                    <i class="bi bi-save me-1"></i>Save Changes
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Addresses -->
+      <div id="tab-addresses" class="tab-panel d-none">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Saved Addresses</span>
+            <button class="btn btn-primary btn-sm" id="btn-add-address">
+              <i class="bi bi-plus me-1"></i>Add Address
+            </button>
+          </div>
+          <div class="card-body" id="addresses-list">
+            <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wishlist -->
+      <div id="tab-wishlist" class="tab-panel d-none">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">My Wishlist</div>
+          <div class="card-body">
+            <div id="wishlist-grid" class="row row-cols-2 row-cols-md-3 g-3">
+              <div class="col-12 text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Security -->
+      <div id="tab-security" class="tab-panel d-none">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">Security</div>
+          <div class="card-body text-muted">
+            <i class="bi bi-shield-lock fs-3 d-block mb-3 text-secondary"></i>
+            <p>Password change and two-factor authentication are coming soon.</p>
+            <p class="small">If you signed up with Google, you can also log in with your password if you've set one.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Address Modal -->
+<div class="modal fade" id="addressModal" tabindex="-1" aria-labelledby="addressModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="addressModalLabel">Add Address</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="address-modal-alert"></div>
+        <form id="address-form">
+          <input type="hidden" id="address-id">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Label <span class="text-muted fw-normal">(e.g. Home)</span></label>
+              <input type="text" class="form-control form-control-sm" id="addr-label" placeholder="Home">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Full Name</label>
+              <input type="text" class="form-control form-control-sm" id="addr-name">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Address Line 1 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm" id="addr-line1" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Address Line 2</label>
+              <input type="text" class="form-control form-control-sm" id="addr-line2">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">City <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm" id="addr-city" required>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">State</label>
+              <input type="text" class="form-control form-control-sm" id="addr-state">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Postal Code</label>
+              <input type="text" class="form-control form-control-sm" id="addr-postal">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold">Country <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm" id="addr-country" required placeholder="Nigeria">
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="addr-default">
+                <label class="form-check-label small" for="addr-default">Set as default address</label>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-address">Save Address</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="py-4 bg-dark text-white-50 small">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <span><i class="bi bi-shop-window me-1"></i><strong class="text-white">Storefront</strong></span>
+    <span>&copy; 2026 Storefront. All rights reserved.</span>
+  </div>
+</footer>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module" src="assets/js/pages/account.js"></script>
+</body>
+</html>

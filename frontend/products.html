@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop — Storefront</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/css/store.css" rel="stylesheet">
+</head>
+<body class="page-wrapper">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="index.html"><i class="bi bi-shop-window me-1"></i>Storefront</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+        <li class="nav-item"><a class="nav-link active" href="products.html">Shop</a></li>
+      </ul>
+      <ul class="navbar-nav align-items-lg-center gap-1">
+        <li class="nav-item d-none" id="nav-cart-item">
+          <a class="nav-link position-relative px-2" href="cart.html" title="Cart">
+            <i class="bi bi-cart3 fs-5"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark" id="cart-badge" style="font-size:.6rem">0</span>
+          </a>
+        </li>
+        <li class="nav-item" id="nav-login-item">
+          <a class="nav-link" href="login.html">Log in</a>
+        </li>
+        <li class="nav-item" id="nav-register-item">
+          <a class="nav-link" href="register.html">Register</a>
+        </li>
+        <li class="nav-item dropdown d-none" id="nav-user-item">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-person-circle me-1"></i><span id="nav-user-name">Account</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="account.html"><i class="bi bi-person me-2"></i>My Account</a></li>
+            <li><a class="dropdown-item" href="orders.html"><i class="bi bi-bag me-2"></i>My Orders</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item d-none" href="admin.html" id="nav-admin-link"><i class="bi bi-shield-lock me-2"></i>Admin Panel</a></li>
+            <li><a class="dropdown-item text-danger" href="#" id="btn-logout"><i class="bi bi-box-arrow-right me-2"></i>Log out</a></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+<div id="toast-container" class="position-fixed bottom-0 end-0 p-3"></div>
+
+<main class="container py-4 pb-5">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="index.html">Home</a></li>
+      <li class="breadcrumb-item active">Shop</li>
+    </ol>
+  </nav>
+
+  <div class="row g-4">
+    <!-- Sidebar filters -->
+    <aside class="col-lg-3">
+      <div class="card border-0 shadow-sm p-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0"><i class="bi bi-funnel me-1"></i>Filters</h6>
+          <a href="products.html" class="small text-muted text-decoration-none">Clear all</a>
+        </div>
+
+        <!-- Category -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.05em">Category</label>
+          <div id="sidebar-categories" class="list-group list-group-flush">
+            <a href="#" class="list-group-item list-group-item-action py-2 small active" data-cat="">All</a>
+          </div>
+        </div>
+
+        <!-- Price range -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.05em">Price (₦)</label>
+          <div class="d-flex gap-2 align-items-center">
+            <input type="number" class="form-control form-control-sm" id="filter-min" placeholder="Min" min="0">
+            <span class="text-muted">–</span>
+            <input type="number" class="form-control form-control-sm" id="filter-max" placeholder="Max" min="0">
+          </div>
+          <button class="btn btn-outline-primary btn-sm w-100 mt-2" id="btn-apply-price">Apply</button>
+        </div>
+
+        <!-- Sort -->
+        <div class="mb-0">
+          <label class="form-label small fw-semibold text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.05em">Sort by</label>
+          <select class="form-select form-select-sm" id="filter-sort">
+            <option value="">Newest first</option>
+            <option value="price_asc">Price: low to high</option>
+            <option value="price_desc">Price: high to low</option>
+            <option value="name_asc">Name A–Z</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main grid -->
+    <section class="col-lg-9">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span id="result-count" class="text-muted small"></span>
+        <div class="input-group input-group-sm" style="max-width:220px">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" class="form-control" id="filter-search" placeholder="Search…">
+        </div>
+      </div>
+
+      <div class="row row-cols-2 row-cols-md-3 g-3" id="products-grid">
+        <div class="col-12 text-center py-5">
+          <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+        </div>
+      </div>
+
+      <nav class="mt-4 d-flex justify-content-center" id="products-pagination" aria-label="Pagination"></nav>
+    </section>
+  </div>
+</main>
+
+<footer class="py-4 bg-dark text-white-50 small">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <span><i class="bi bi-shop-window me-1"></i><strong class="text-white">Storefront</strong></span>
+    <span>&copy; 2026 Storefront. All rights reserved.</span>
+  </div>
+</footer>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module" src="assets/js/pages/products.js"></script>
+</body>
+</html>

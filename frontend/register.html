@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account — Storefront</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/css/store.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="index.html"><i class="bi bi-shop-window me-1"></i>Storefront</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="products.html">Shop</a></li>
+      </ul>
+      <ul class="navbar-nav align-items-lg-center gap-1">
+        <li class="nav-item d-none" id="nav-cart-item">
+          <a class="nav-link position-relative px-2" href="cart.html" title="Cart">
+            <i class="bi bi-cart3 fs-5"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark" id="cart-badge" style="font-size:.6rem">0</span>
+          </a>
+        </li>
+        <li class="nav-item" id="nav-login-item">
+          <a class="nav-link" href="login.html">Log in</a>
+        </li>
+        <li class="nav-item" id="nav-register-item">
+          <a class="nav-link active" href="register.html">Register</a>
+        </li>
+        <li class="nav-item dropdown d-none" id="nav-user-item">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-person-circle me-1"></i><span id="nav-user-name">Account</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="account.html"><i class="bi bi-person me-2"></i>My Account</a></li>
+            <li><a class="dropdown-item" href="orders.html"><i class="bi bi-bag me-2"></i>My Orders</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item d-none" href="admin.html" id="nav-admin-link"><i class="bi bi-shield-lock me-2"></i>Admin Panel</a></li>
+            <li><a class="dropdown-item text-danger" href="#" id="btn-logout"><i class="bi bi-box-arrow-right me-2"></i>Log out</a></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+<div id="toast-container" class="position-fixed bottom-0 end-0 p-3"></div>
+
+<main class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+      <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+          <h4 class="card-title mb-1 fw-bold"><i class="bi bi-person-plus me-2 text-primary"></i>Create account</h4>
+          <p class="text-muted small mb-4">Sign up to start shopping.</p>
+
+          <div id="register-alert"></div>
+
+          <form id="register-form" novalidate>
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold" for="reg-first">First name</label>
+                <input type="text" class="form-control" id="reg-first" required autocomplete="given-name">
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold" for="reg-last">Last name</label>
+                <input type="text" class="form-control" id="reg-last" required autocomplete="family-name">
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="reg-email">Email address</label>
+                <input type="email" class="form-control" id="reg-email" placeholder="you@example.com" required autocomplete="email">
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="reg-password">Password</label>
+                <div class="input-group">
+                  <input type="password" class="form-control" id="reg-password" required autocomplete="new-password" placeholder="At least 8 characters">
+                  <button type="button" class="btn btn-outline-secondary toggle-password" data-target="reg-password" tabindex="-1">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="reg-gender">Gender <span class="text-muted fw-normal">(optional)</span></label>
+                <select class="form-select" id="reg-gender">
+                  <option value="">Prefer not to say</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-primary w-100 fw-semibold" id="btn-register">
+                  <i class="bi bi-person-check me-1"></i>Create account
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <p class="text-center mt-4 mb-0 small">
+            Already have an account? <a href="login.html" class="fw-semibold">Log in</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="py-4 mt-auto bg-dark text-white-50 small text-center">
+  <div class="container">&copy; 2026 Storefront. All rights reserved.</div>
+</footer>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module" src="assets/js/pages/register.js"></script>
+</body>
+</html>

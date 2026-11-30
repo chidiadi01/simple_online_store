@@ -1,0 +1,1214 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Online Store API",
+    "version": "1.0.0",
+    "description": "REST API for the Online Store PHP backend. Uses server-side sessions via an HTTP-only cookie (`store_sid`). All amounts are integers in the smallest currency unit (kobo for NGN, cents for USD). See API.md for the full narrative reference."
+  },
+  "servers": [
+    { "url": "http://localhost:8000/api", "description": "Local development server" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "store_sid",
+        "description": "HTTP-only session cookie set on login/register. Send all requests with credentials included."
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string", "description": "Human-readable error message" }
+        },
+        "required": ["error"]
+      },
+      "UserPublic": {
+        "type": "object",
+        "properties": {
+          "id":            { "type": "string", "format": "uuid" },
+          "email":         { "type": "string", "format": "email" },
+          "emailVerified": { "type": "boolean" },
+          "firstName":     { "type": "string" },
+          "lastName":      { "type": "string" },
+          "displayName":   { "type": "string" },
+          "avatarUrl":     { "type": "string", "nullable": true },
+          "gender":        { "type": "string", "enum": ["male", "female", "other"], "nullable": true },
+          "role":          { "type": "string", "enum": ["user", "admin"] },
+          "status":        { "type": "string", "enum": ["active", "suspended", "deleted"] },
+          "createdAt":     { "type": "string", "format": "date-time" },
+          "lastLoginAt":   { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "UserMe": {
+        "allOf": [
+          { "$ref": "#/components/schemas/UserPublic" },
+          {
+            "type": "object",
+            "properties": {
+              "hasPassword": { "type": "boolean" },
+              "providers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "provider":       { "type": "string" },
+                    "provider_email": { "type": "string", "nullable": true },
+                    "created_at":     { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "string", "format": "uuid" },
+          "category_id": { "type": "string", "format": "uuid", "nullable": true },
+          "name":        { "type": "string" },
+          "slug":        { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "price":       { "type": "integer", "description": "Price in kobo/cents" },
+          "stock":       { "type": "integer" },
+          "active":      { "type": "integer", "enum": [0, 1] },
+          "created_at":  { "type": "string", "format": "date-time" },
+          "updated_at":  { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductImage": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "string", "format": "uuid" },
+          "product_id": { "type": "string", "format": "uuid" },
+          "url":        { "type": "string", "format": "uri" },
+          "alt_text":   { "type": "string", "nullable": true },
+          "sort_order": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductWithImages": {
+        "type": "object",
+        "properties": {
+          "product": { "$ref": "#/components/schemas/Product" },
+          "images":  { "type": "array", "items": { "$ref": "#/components/schemas/ProductImage" } }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "string", "format": "uuid" },
+          "product_id": { "type": "string", "format": "uuid" },
+          "user_id":    { "type": "string", "format": "uuid" },
+          "rating":     { "type": "integer", "minimum": 1, "maximum": 5 },
+          "title":      { "type": "string", "nullable": true },
+          "body":       { "type": "string", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "user_name":  { "type": "string", "nullable": true, "description": "Always null due to a known backend bug — use user_email instead" },
+          "user_email": { "type": "string", "nullable": true }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "string", "format": "uuid" },
+          "name":        { "type": "string" },
+          "slug":        { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "parent_id":   { "type": "string", "format": "uuid", "nullable": true },
+          "gender":      { "type": "string", "enum": ["male", "female", "unisex"] },
+          "sort_order":  { "type": "integer" },
+          "created_at":  { "type": "string", "format": "date-time" },
+          "updated_at":  { "type": "string", "format": "date-time" }
+        }
+      },
+      "CategoryTree": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Category" },
+          {
+            "type": "object",
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/CategoryTree" }
+              }
+            }
+          }
+        ]
+      },
+      "CartItem": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "string", "format": "uuid" },
+          "quantity":    { "type": "integer" },
+          "created_at":  { "type": "string", "format": "date-time" },
+          "updated_at":  { "type": "string", "format": "date-time" },
+          "product_id":  { "type": "string", "format": "uuid" },
+          "name":        { "type": "string" },
+          "slug":        { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "price":       { "type": "integer" },
+          "stock":       { "type": "integer" },
+          "active":      { "type": "integer" },
+          "line_total":  { "type": "integer" }
+        }
+      },
+      "Cart": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/CartItem" } },
+          "total": { "type": "integer" },
+          "count": { "type": "integer" }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "string", "format": "uuid" },
+          "user_id":     { "type": "string", "format": "uuid" },
+          "label":       { "type": "string", "nullable": true },
+          "name":        { "type": "string", "nullable": true },
+          "line1":       { "type": "string" },
+          "line2":       { "type": "string", "nullable": true },
+          "city":        { "type": "string" },
+          "state":       { "type": "string", "nullable": true },
+          "postal_code": { "type": "string", "nullable": true },
+          "country":     { "type": "string" },
+          "is_default":  { "type": "integer", "enum": [0, 1] },
+          "created_at":  { "type": "string", "format": "date-time" },
+          "updated_at":  { "type": "string", "format": "date-time" }
+        }
+      },
+      "WishlistItem": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "string", "format": "uuid" },
+          "created_at":  { "type": "string", "format": "date-time" },
+          "product_id":  { "type": "string", "format": "uuid" },
+          "name":        { "type": "string" },
+          "slug":        { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "price":       { "type": "integer" },
+          "stock":       { "type": "integer" },
+          "active":      { "type": "integer" }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "string", "format": "uuid" },
+          "user_id":    { "type": "string", "format": "uuid" },
+          "status":     { "type": "string", "enum": ["pending", "paid", "shipped", "delivered", "cancelled", "refunded"] },
+          "total":      { "type": "integer" },
+          "currency":   { "type": "string" },
+          "address_id": { "type": "string", "format": "uuid", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "OrderItem": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "string", "format": "uuid" },
+          "order_id":   { "type": "string", "format": "uuid" },
+          "product_id": { "type": "string", "format": "uuid" },
+          "name":       { "type": "string", "description": "Snapshot of product name at time of purchase" },
+          "price":      { "type": "integer", "description": "Snapshot of product price at time of purchase" },
+          "quantity":   { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "OrderDetail": {
+        "type": "object",
+        "properties": {
+          "order": { "$ref": "#/components/schemas/Order" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/OrderItem" } }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "id":               { "type": "string", "format": "uuid" },
+          "order_id":         { "type": "string", "format": "uuid" },
+          "user_id":          { "type": "string", "format": "uuid" },
+          "provider":         { "type": "string" },
+          "provider_ref":     { "type": "string", "nullable": true },
+          "access_code":      { "type": "string", "nullable": true },
+          "amount":           { "type": "integer" },
+          "currency":         { "type": "string" },
+          "return_url":       { "type": "string", "nullable": true },
+          "share_token":      { "type": "string", "nullable": true },
+          "share_created_at": { "type": "string", "format": "date-time", "nullable": true },
+          "status":           { "type": "string", "enum": ["pending", "succeeded", "failed", "refunded"] },
+          "created_at":       { "type": "string", "format": "date-time" },
+          "updated_at":       { "type": "string", "format": "date-time" }
+        }
+      },
+      "AdminStats": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": { "type": "string" },
+                "cnt":    { "type": "integer" },
+                "total":  { "type": "integer" }
+              }
+            }
+          },
+          "low_stock":      { "type": "integer" },
+          "total_products": { "type": "integer" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "operationId": "registerUser",
+        "summary": "Register a new user account",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password", "firstName", "lastName"],
+                "properties": {
+                  "email":     { "type": "string", "format": "email" },
+                  "password":  { "type": "string", "minLength": 8 },
+                  "firstName": { "type": "string" },
+                  "lastName":  { "type": "string" },
+                  "gender":    { "type": "string", "enum": ["male", "female", "other"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created and logged in",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/UserPublic" } } } } }
+          },
+          "400": { "description": "Validation error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "409": { "description": "Email already in use", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "loginUser",
+        "summary": "Log in with email and password",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email":    { "type": "string", "format": "email" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/UserPublic" } } } } }
+          },
+          "401": { "description": "Invalid credentials", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logoutUser",
+        "summary": "Revoke the current session",
+        "tags": ["Auth"],
+        "responses": {
+          "200": { "description": "Logged out", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Get the currently authenticated user",
+        "tags": ["Auth"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/UserMe" } } } } }
+          },
+          "401": { "description": "Not authenticated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/auth/users": {
+      "get": {
+        "operationId": "listUsers",
+        "summary": "List all users (admin)",
+        "tags": ["Auth"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "limit",  "in": "query", "schema": { "type": "integer", "default": 25 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } },
+          { "name": "role",   "in": "query", "schema": { "type": "string", "enum": ["user", "admin"] } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["active", "suspended", "deleted"] } },
+          { "name": "q",      "in": "query", "schema": { "type": "string" }, "description": "Search email and display_name" }
+        ],
+        "responses": {
+          "200": {
+            "description": "User list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "users": { "type": "array", "items": { "$ref": "#/components/schemas/UserPublic" } }, "total": { "type": "integer" }, "limit": { "type": "integer" }, "offset": { "type": "integer" } } } } }
+          },
+          "403": { "description": "Forbidden", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/auth/users/{id}": {
+      "get": {
+        "operationId": "getUser",
+        "summary": "Get a specific user",
+        "tags": ["Auth"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "User found", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/UserPublic" } } } } } },
+          "404": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "patch": {
+        "operationId": "updateUser",
+        "summary": "Update a user's role or status (admin)",
+        "tags": ["Auth"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role":   { "type": "string", "enum": ["user", "admin"] },
+                  "status": { "type": "string", "enum": ["active", "suspended"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/UserPublic" } } } } } },
+          "403": { "description": "Forbidden", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/account/profile": {
+      "patch": {
+        "operationId": "updateProfile",
+        "summary": "Update the current user's profile",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName":   { "type": "string" },
+                  "lastName":    { "type": "string" },
+                  "displayName": { "type": "string" },
+                  "avatarUrl":   { "type": "string" },
+                  "gender":      { "type": "string", "enum": ["male", "female", "other"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/UserPublic" } } } } } },
+          "401": { "description": "Not authenticated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/addresses": {
+      "get": {
+        "operationId": "listAddresses",
+        "summary": "List the current user's addresses",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Address list", "content": { "application/json": { "schema": { "type": "object", "properties": { "addresses": { "type": "array", "items": { "$ref": "#/components/schemas/Address" } } } } } } }
+        }
+      },
+      "post": {
+        "operationId": "createAddress",
+        "summary": "Add a new address",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["line1", "city", "country"],
+                "properties": {
+                  "line1":      { "type": "string" },
+                  "city":       { "type": "string" },
+                  "country":    { "type": "string" },
+                  "label":      { "type": "string" },
+                  "name":       { "type": "string" },
+                  "line2":      { "type": "string" },
+                  "state":      { "type": "string" },
+                  "postalCode": { "type": "string" },
+                  "isDefault":  { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Address created", "content": { "application/json": { "schema": { "type": "object", "properties": { "address": { "$ref": "#/components/schemas/Address" } } } } } }
+        }
+      }
+    },
+    "/addresses/{id}": {
+      "patch": {
+        "operationId": "updateAddress",
+        "summary": "Update an address",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": { "type": "string" }, "name": { "type": "string" },
+                  "line1": { "type": "string" }, "line2": { "type": "string" },
+                  "city":  { "type": "string" }, "state": { "type": "string" },
+                  "postalCode": { "type": "string" }, "country": { "type": "string" },
+                  "isDefault": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "address": { "$ref": "#/components/schemas/Address" } } } } } },
+          "404": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAddress",
+        "summary": "Delete an address",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/wishlist": {
+      "get": {
+        "operationId": "getWishlist",
+        "summary": "Get the current user's wishlist",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Wishlist", "content": { "application/json": { "schema": { "type": "object", "properties": { "wishlist": { "type": "array", "items": { "$ref": "#/components/schemas/WishlistItem" } } } } } } }
+        }
+      },
+      "post": {
+        "operationId": "addToWishlist",
+        "summary": "Add a product to the wishlist",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["productId"], "properties": { "productId": { "type": "string", "format": "uuid" } } } } }
+        },
+        "responses": {
+          "201": { "description": "Added", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } },
+          "200": { "description": "Already in wishlist", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "already": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/wishlist/{productId}": {
+      "delete": {
+        "operationId": "removeFromWishlist",
+        "summary": "Remove a product from the wishlist",
+        "tags": ["Account"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "productId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Removed", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "operationId": "listProducts",
+        "summary": "List/search products",
+        "tags": ["Products"],
+        "parameters": [
+          { "name": "q",         "in": "query", "schema": { "type": "string" }, "description": "Search name and description" },
+          { "name": "category",  "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "min_price", "in": "query", "schema": { "type": "integer" } },
+          { "name": "max_price", "in": "query", "schema": { "type": "integer" } },
+          { "name": "sort",      "in": "query", "schema": { "type": "string", "enum": ["name", "price", "created_at"], "default": "created_at" } },
+          { "name": "dir",       "in": "query", "schema": { "type": "string", "enum": ["ASC", "DESC"], "default": "DESC" } },
+          { "name": "page",      "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit",     "in": "query", "schema": { "type": "integer", "default": 25, "maximum": 100 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } }, "total": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" }, "pages": { "type": "integer" } } } } }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProduct",
+        "summary": "Create a product (admin)",
+        "tags": ["Products"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "slug", "price"],
+                "properties": {
+                  "name":        { "type": "string" },
+                  "slug":        { "type": "string" },
+                  "categoryId":  { "type": "string", "format": "uuid" },
+                  "description": { "type": "string" },
+                  "price":       { "type": "integer", "description": "In kobo/cents" },
+                  "stock":       { "type": "integer", "default": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "type": "object", "properties": { "product": { "$ref": "#/components/schemas/Product" } } } } } },
+          "403": { "description": "Forbidden", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/products/{id}": {
+      "get": {
+        "operationId": "getProduct",
+        "summary": "Get a product with images",
+        "tags": ["Products"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Product detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductWithImages" } } } },
+          "404": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "patch": {
+        "operationId": "updateProduct",
+        "summary": "Update a product (admin)",
+        "tags": ["Products"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name":        { "type": "string" },
+                  "slug":        { "type": "string" },
+                  "category_id": { "type": "string", "format": "uuid" },
+                  "description": { "type": "string" },
+                  "price":       { "type": "integer" },
+                  "stock":       { "type": "integer" },
+                  "active":      { "type": "integer", "enum": [0, 1] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "product": { "$ref": "#/components/schemas/Product" } } } } } }
+        }
+      },
+      "delete": {
+        "operationId": "deleteProduct",
+        "summary": "Delete a product (admin)",
+        "tags": ["Products"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/products/{id}/images": {
+      "post": {
+        "operationId": "addProductImage",
+        "summary": "Add an image to a product (admin)",
+        "tags": ["Products"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url":       { "type": "string", "format": "uri" },
+                  "altText":   { "type": "string" },
+                  "sortOrder": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Image added", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/products/{id}/reviews": {
+      "get": {
+        "operationId": "listReviews",
+        "summary": "List reviews for a product",
+        "tags": ["Products"],
+        "parameters": [
+          { "name": "id",     "in": "path",  "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "limit",  "in": "query", "schema": { "type": "integer", "default": 25 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "product_id": { "type": "string" }, "reviews": { "type": "array", "items": { "$ref": "#/components/schemas/Review" } }, "total": { "type": "integer" }, "limit": { "type": "integer" }, "offset": { "type": "integer" } } } } }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createReview",
+        "summary": "Submit a review for a product",
+        "tags": ["Products"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["rating"],
+                "properties": {
+                  "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "title":  { "type": "string", "maxLength": 200 },
+                  "body":   { "type": "string", "maxLength": 2000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Review submitted", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } },
+          "409": { "description": "Already reviewed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "operationId": "listCategories",
+        "summary": "List all categories as a tree",
+        "tags": ["Categories"],
+        "parameters": [
+          { "name": "personalized", "in": "query", "schema": { "type": "integer", "enum": [0, 1] } },
+          { "name": "view",         "in": "query", "schema": { "type": "integer", "enum": [0, 1] } }
+        ],
+        "responses": {
+          "200": { "description": "Category tree", "content": { "application/json": { "schema": { "type": "object", "properties": { "categories": { "type": "array", "items": { "$ref": "#/components/schemas/CategoryTree" } } } } } } }
+        }
+      },
+      "post": {
+        "operationId": "createCategory",
+        "summary": "Create a category (admin)",
+        "tags": ["Categories"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "slug"],
+                "properties": {
+                  "name":      { "type": "string" },
+                  "slug":      { "type": "string" },
+                  "parentId":  { "type": "string", "format": "uuid" },
+                  "sortOrder": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } } } } }
+        }
+      }
+    },
+    "/categories/{id}": {
+      "patch": {
+        "operationId": "updateCategory",
+        "summary": "Update a category (admin)",
+        "tags": ["Categories"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" }, "slug": { "type": "string" },
+                  "parentId": { "type": "string", "format": "uuid" }, "sortOrder": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } } } } }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCategory",
+        "summary": "Delete a category (admin)",
+        "tags": ["Categories"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } },
+          "409": { "description": "Category has products", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/categories/{id}/products": {
+      "get": {
+        "operationId": "getCategoryProducts",
+        "summary": "List products in a category",
+        "tags": ["Categories"],
+        "parameters": [
+          { "name": "id",     "in": "path",  "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "limit",  "in": "query", "schema": { "type": "integer", "default": 25 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": { "description": "Products in category", "content": { "application/json": { "schema": { "type": "object", "properties": { "category_id": { "type": "string" }, "products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } }, "total": { "type": "integer" }, "limit": { "type": "integer" }, "offset": { "type": "integer" } } } } } }
+        }
+      }
+    },
+    "/categories/{id}/view": {
+      "post": {
+        "operationId": "recordCategoryView",
+        "summary": "Record a category view for personalisation",
+        "tags": ["Categories"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Recorded", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/cart": {
+      "get": {
+        "operationId": "getCart",
+        "summary": "Get the current user's cart",
+        "tags": ["Cart"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Cart contents", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cart" } } } }
+        }
+      },
+      "delete": {
+        "operationId": "clearCart",
+        "summary": "Clear the cart",
+        "tags": ["Cart"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Cleared", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/cart/items": {
+      "post": {
+        "operationId": "addCartItem",
+        "summary": "Add a product to the cart",
+        "tags": ["Cart"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["productId"],
+                "properties": {
+                  "productId": { "type": "string", "format": "uuid" },
+                  "quantity":  { "type": "integer", "default": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Item created", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "created": { "type": "boolean" } } } } } },
+          "200": { "description": "Quantity updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "updated": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/cart/items/{id}": {
+      "patch": {
+        "operationId": "updateCartItem",
+        "summary": "Update cart item quantity",
+        "tags": ["Cart"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["quantity"], "properties": { "quantity": { "type": "integer", "minimum": 1 } } } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      },
+      "delete": {
+        "operationId": "removeCartItem",
+        "summary": "Remove an item from the cart",
+        "tags": ["Cart"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Removed", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/checkout": {
+      "post": {
+        "operationId": "checkout",
+        "summary": "Create an order from the current cart",
+        "tags": ["Orders"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "201": { "description": "Order created", "content": { "application/json": { "schema": { "type": "object", "properties": { "orderId": { "type": "string", "format": "uuid" }, "total": { "type": "integer" } } } } } },
+          "400": { "description": "Cart empty or stock insufficient", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "summary": "List the current user's orders",
+        "tags": ["Orders"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "limit",  "in": "query", "schema": { "type": "integer", "default": 25 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": { "description": "Order list", "content": { "application/json": { "schema": { "type": "object", "properties": { "orders": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }, "total": { "type": "integer" }, "limit": { "type": "integer" }, "offset": { "type": "integer" } } } } } }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "operationId": "getOrder",
+        "summary": "Get order details",
+        "tags": ["Orders"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Order detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderDetail" } } } },
+          "404": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancelOrder",
+        "summary": "Cancel a pending order",
+        "tags": ["Orders"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Cancelled", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } },
+          "400": { "description": "Order is not cancellable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/payments/initiate": {
+      "post": {
+        "operationId": "initiatePayment",
+        "summary": "Initialise a Paystack transaction",
+        "tags": ["Payments"],
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["orderId"],
+                "properties": {
+                  "orderId":   { "type": "string", "format": "uuid" },
+                  "returnUrl": { "type": "string", "format": "uri" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payment initialised",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "payment": { "$ref": "#/components/schemas/Payment" }, "authorizationUrl": { "type": "string", "format": "uri" }, "accessCode": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/payments/verify/{paymentId}": {
+      "get": {
+        "operationId": "verifyPayment",
+        "summary": "Verify a payment's status with Paystack",
+        "tags": ["Payments"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "paymentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Internal payment UUID" }
+        ],
+        "responses": {
+          "200": { "description": "Payment verified", "content": { "application/json": { "schema": { "type": "object", "properties": { "payment": { "$ref": "#/components/schemas/Payment" }, "gatewayResponse": { "type": "object" } } } } } }
+        }
+      }
+    },
+    "/payments/callback": {
+      "get": {
+        "operationId": "paystackCallback",
+        "summary": "Paystack browser redirect callback (do not call directly)",
+        "tags": ["Payments"],
+        "parameters": [
+          { "name": "reference", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "302": { "description": "Redirects browser to returnUrl with payment result" }
+        }
+      }
+    },
+    "/payments/{orderId}/share-link": {
+      "post": {
+        "operationId": "createShareLink",
+        "summary": "Generate a shareable payment link for an order",
+        "tags": ["Payments"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "orderId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "returnUrl": { "type": "string", "format": "uri" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Share link created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "paymentId": { "type": "string" }, "shareToken": { "type": "string" }, "shareUrl": { "type": "string" }, "amount": { "type": "integer" }, "currency": { "type": "string" }, "created": { "type": "boolean" } } } } }
+          }
+        }
+      }
+    },
+    "/payments/shared/{token}": {
+      "get": {
+        "operationId": "getSharedPayment",
+        "summary": "Get payment details for a shared link (no auth required)",
+        "tags": ["Payments"],
+        "parameters": [
+          { "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Payment data for shared payer", "content": { "application/json": { "schema": { "type": "object", "properties": { "paymentId": { "type": "string" }, "orderId": { "type": "string" }, "amount": { "type": "integer" }, "currency": { "type": "string" }, "authorizationUrl": { "type": "string" }, "accessCode": { "type": "string" }, "returnUrl": { "type": "string" } } } } } },
+          "404": { "description": "Token not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/payments/webhook": {
+      "post": {
+        "operationId": "paystackWebhook",
+        "summary": "Paystack server-to-server webhook (do not call directly)",
+        "tags": ["Payments"],
+        "parameters": [
+          { "name": "x-paystack-signature", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Processed", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } }
+        }
+      }
+    },
+    "/admin/stats": {
+      "get": {
+        "operationId": "getAdminStats",
+        "summary": "Get store statistics (admin)",
+        "tags": ["Admin"],
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Store stats", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdminStats" } } } }
+        }
+      }
+    },
+    "/admin/orders": {
+      "get": {
+        "operationId": "listAdminOrders",
+        "summary": "List all orders (admin)",
+        "tags": ["Admin"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "paid", "shipped", "delivered", "cancelled", "refunded"] } },
+          { "name": "limit",  "in": "query", "schema": { "type": "integer", "default": 25 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": { "description": "All orders", "content": { "application/json": { "schema": { "type": "object", "properties": { "orders": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }, "total": { "type": "integer" }, "limit": { "type": "integer" }, "offset": { "type": "integer" } } } } } }
+        }
+      }
+    },
+    "/admin/orders/{id}": {
+      "patch": {
+        "operationId": "updateAdminOrder",
+        "summary": "Update an order status (admin)",
+        "tags": ["Admin"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": { "type": "string", "enum": ["pending", "paid", "shipped", "delivered", "cancelled", "refunded"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "order": { "$ref": "#/components/schemas/Order" } } } } } }
+        }
+      }
+    },
+    "/admin/orders/{id}/refund": {
+      "post": {
+        "operationId": "refundOrder",
+        "summary": "Mark a paid order as refunded (admin — local record only)",
+        "tags": ["Admin"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Refund recorded", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } } },
+          "400": { "description": "Order is not in paid status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/admin/products/{id}/stock": {
+      "patch": {
+        "operationId": "updateProductStock",
+        "summary": "Update product stock (admin)",
+        "tags": ["Admin"],
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["stock"],
+                "properties": { "stock": { "type": "integer", "minimum": 0 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Stock updated", "content": { "application/json": { "schema": { "type": "object", "properties": { "product": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "stock": { "type": "integer" } } } } } } } }
+        }
+      }
+    }
+  }
+}
