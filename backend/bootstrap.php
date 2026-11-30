@@ -80,6 +80,28 @@ function db()
             }
         }
 
+        // Seed a few demo products when the catalogue is empty (prices in kobo).
+        try {
+            if ((int) $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn() === 0) {
+                $pdo->prepare("INSERT OR IGNORE INTO categories (id, name, slug, description) VALUES (?, 'General', 'general', 'Demo category')")
+                    ->execute([uuid4()]);
+                $catId = $pdo->query("SELECT id FROM categories WHERE slug = 'general'")->fetchColumn();
+                $demo = [
+                    ['Classic White T-Shirt', 'classic-white-t-shirt', 'Soft cotton crew-neck tee.',        850000, 40],
+                    ['Denim Jacket',          'denim-jacket',          'Mid-weight denim jacket.',           2500000, 15],
+                    ['Canvas Sneakers',       'canvas-sneakers',       'Lightweight everyday sneakers.',     1800000, 25],
+                    ['Leather Belt',          'leather-belt',          'Genuine leather belt, brass buckle.', 600000, 50],
+                    ['Ankara Print Tote Bag', 'ankara-print-tote-bag', 'Handmade tote in Ankara fabric.',    1200000, 30],
+                ];
+                $ins = $pdo->prepare('INSERT OR IGNORE INTO products (id, category_id, name, slug, description, price, stock) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                foreach ($demo as [$n, $slug, $desc, $price, $stock]) {
+                    $ins->execute([uuid4(), $catId, $n, $slug, $desc, $price, $stock]);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('seed failed: ' . $e->getMessage());
+        }
+
     }
     return $pdo;
 }
