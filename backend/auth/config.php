@@ -12,7 +12,7 @@ return [
         'cookie_name'   => 'store_sid',
         'lifetime_days' => 30,
         'secure'        => (getenv('APP_ENV') ?: 'development') === 'production', // true needs HTTPS
-        'samesite'      => 'Lax',
+        'samesite'      => getenv('SESSION_SAMESITE') ?: 'Lax',   // 'None' needed when frontend and API are on different sites (requires secure)
     ],
 
     'password' => [
