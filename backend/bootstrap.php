@@ -80,6 +80,37 @@ function db()
             }
         }
 
+        // Seed demo products when the catalogue is empty (prices in kobo).
+        try {
+            if ((int) $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn() === 0) {
+                $cats = [
+                    ['Men',   'men',   'Menswear',   'male'],
+                    ['Women', 'women', 'Womenswear', 'female'],
+                ];
+                $insCat = $pdo->prepare('INSERT OR IGNORE INTO categories (id, name, slug, description, gender) VALUES (?, ?, ?, ?, ?)');
+                foreach ($cats as [$n, $slug, $desc, $gender]) {
+                    $insCat->execute([uuid4(), $n, $slug, $desc, $gender]);
+                }
+                $demo = [
+                    // [category slug, name, slug, description, price, stock]
+                    ['men',   'Classic White T-Shirt', 'mens-classic-white-t-shirt', 'Soft cotton crew-neck tee.',          850000, 40],
+                    ['men',   'Denim Jacket',          'mens-denim-jacket',          'Mid-weight denim jacket.',           2500000, 15],
+                    ['men',   'Leather Belt',          'mens-leather-belt',          'Genuine leather belt, brass buckle.', 600000, 50],
+                    ['women', 'Floral Summer Dress',   'womens-floral-summer-dress', 'Light floral dress, knee length.',   1900000, 20],
+                    ['women', 'Canvas Sneakers',       'womens-canvas-sneakers',     'Lightweight everyday sneakers.',     1800000, 25],
+                    ['women', 'Ankara Print Tote Bag', 'womens-ankara-tote-bag',     'Handmade tote in Ankara fabric.',    1200000, 30],
+                ];
+                $catId = $pdo->prepare('SELECT id FROM categories WHERE slug = ?');
+                $ins   = $pdo->prepare('INSERT OR IGNORE INTO products (id, category_id, name, slug, description, price, stock) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                foreach ($demo as [$cat, $n, $slug, $desc, $price, $stock]) {
+                    $catId->execute([$cat]);
+                    $ins->execute([uuid4(), $catId->fetchColumn(), $n, $slug, $desc, $price, $stock]);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('seed failed: ' . $e->getMessage());
+        }
+
     }
     return $pdo;
 }
