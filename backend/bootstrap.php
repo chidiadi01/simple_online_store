@@ -68,6 +68,18 @@ function db()
             }
         }
 
+        // Optional: promote the account named in ADMIN_EMAIL to admin.
+        // Remove the variable once the account has the role.
+        $adminEmail = getenv('ADMIN_EMAIL');
+        if ($adminEmail) {
+            try {
+                $pdo->prepare("UPDATE users SET role = 'admin' WHERE email = ? AND role <> 'admin'")
+                    ->execute([trim($adminEmail)]);
+            } catch (Throwable $e) {
+                // users table missing or locked; never block the request
+            }
+        }
+
     }
     return $pdo;
 }
