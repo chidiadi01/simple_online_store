@@ -1,0 +1,1 @@
+{ "name": "store-frontend", "private": true, "scripts": { "start": "node server.js" } }
